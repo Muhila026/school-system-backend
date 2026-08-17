@@ -34,7 +34,7 @@ TeacherProfile.init(
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     userId: { type: DataTypes.INTEGER, allowNull: false, unique: true },
-    employeeCode: { type: DataTypes.STRING(50), allowNull: true },
+    employeeCode: { type: DataTypes.STRING(50), allowNull: true, unique: true },
     qualification: { type: DataTypes.STRING(100), allowNull: true },
     subjectSpecialization: { type: DataTypes.STRING(150), allowNull: true },
     joiningDate: { type: DataTypes.DATEONLY, allowNull: true },

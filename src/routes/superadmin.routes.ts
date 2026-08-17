@@ -74,7 +74,7 @@ router.get('/superadmin/analytics/financial', requireAuth, requireSuperAdmin, as
 router.get('/superadmin/analytics/cash-reconciliation', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const date = (req.query.date as string) || new Date().toISOString().slice(0, 10)
-    const transactions = await Transaction.findAll({ where: { paymentDate: date }, order: [['id', 'ASC']] })
+    const transactions = await Transaction.findAll({ where: { paymentDate: date }, order: [['id', 'DESC']] })
 
     const byCollector = new Map<string, { collectedByUserId: number | null; collectorName: string; total: number; count: number }>()
     for (const t of transactions) {

@@ -56,7 +56,7 @@ router.put('/academic/years/:id/set-current', requireAuth, requireAdminOrAbove, 
 router.get('/academic/terms', requireAuth, async (req, res, next) => {
   try {
     const { academicYearId } = req.query as { academicYearId?: string }
-    const terms = await Term.findAll({ where: academicYearId ? { academicYearId } : undefined, order: [['id', 'ASC']] })
+    const terms = await Term.findAll({ where: academicYearId ? { academicYearId } : undefined, order: [['id', 'DESC']] })
     res.json(terms.map((t) => ({ id: String(t.id), academicYearId: String(t.academicYearId), name: t.name, startDate: t.startDate, endDate: t.endDate })))
   } catch (err) {
     next(err)
@@ -73,7 +73,7 @@ router.post('/academic/terms', requireAuth, requireAdminOrAbove, async (req, res
     }
     if (!academicYearId || !name) return res.status(400).json({ detail: 'academicYearId and name are required' })
     await Term.create({ academicYearId: Number(academicYearId), name, startDate: startDate || null, endDate: endDate || null })
-    const terms = await Term.findAll({ where: { academicYearId }, order: [['id', 'ASC']] })
+    const terms = await Term.findAll({ where: { academicYearId }, order: [['id', 'DESC']] })
     res.status(201).json(terms.map((t) => ({ id: String(t.id), name: t.name })))
   } catch (err) {
     next(err)
@@ -150,7 +150,7 @@ router.get('/academic/classes', requireAuth, async (req, res, next) => {
     if (gradeId) where.gradeId = gradeId
     if (academicYearId) where.academicYearId = academicYearId
 
-    const classes = await ClassSection.findAll({ where, order: [['id', 'ASC']] })
+    const classes = await ClassSection.findAll({ where, order: [['id', 'DESC']] })
     const result = await Promise.all(
       classes.map(async (c) => {
         const [grade, teacher] = await Promise.all([
@@ -193,7 +193,7 @@ router.post('/academic/classes', requireAuth, requireAdminOrAbove, async (req, r
       name: name?.trim() ?? '',
       classTeacherId: classTeacherId ? Number(classTeacherId) : null,
     })
-    const classes = await ClassSection.findAll({ where: { gradeId }, order: [['id', 'ASC']] })
+    const classes = await ClassSection.findAll({ where: { gradeId }, order: [['id', 'DESC']] })
     res.status(201).json(classes.map((c) => ({ id: String(c.id), name: c.name })))
   } catch (err) {
     next(err)
@@ -208,7 +208,7 @@ router.put('/academic/classes/:id', requireAuth, requireAdminOrAbove, async (req
     if (name?.trim()) classSection.name = name.trim()
     if (classTeacherId !== undefined) classSection.classTeacherId = classTeacherId ? Number(classTeacherId) : null
     await classSection.save()
-    const classes = await ClassSection.findAll({ where: { gradeId: classSection.gradeId }, order: [['id', 'ASC']] })
+    const classes = await ClassSection.findAll({ where: { gradeId: classSection.gradeId }, order: [['id', 'DESC']] })
     res.json(classes.map((c) => ({ id: String(c.id), name: c.name })))
   } catch (err) {
     next(err)
@@ -225,7 +225,7 @@ router.delete('/academic/classes/:id', requireAuth, requireAdminOrAbove, async (
     }
     const gradeId = classSection.gradeId
     await classSection.destroy()
-    const classes = await ClassSection.findAll({ where: { gradeId }, order: [['id', 'ASC']] })
+    const classes = await ClassSection.findAll({ where: { gradeId }, order: [['id', 'DESC']] })
     res.json(classes.map((c) => ({ id: String(c.id), name: c.name })))
   } catch (err) {
     next(err)
@@ -309,9 +309,9 @@ router.get('/academic/classes/:id/details', requireAuth, async (req: AuthedReque
         .filter((name): name is string => !!name),
     }))
 
-    const students = studentIds.length ? await User.findAll({ where: { id: { [Op.in]: studentIds } } }) : []
+    const students = studentIds.length ? await User.findAll({ where: { id: { [Op.in]: studentIds } }, order: [['id', 'DESC']] }) : []
     const marksRows = studentIds.length
-      ? await StudentSubjectMarks.findAll({ where: { studentId: { [Op.in]: studentIds } }, order: [['id', 'ASC']] })
+      ? await StudentSubjectMarks.findAll({ where: { studentId: { [Op.in]: studentIds } }, order: [['id', 'DESC']] })
       : []
     const subjectById = new Map(subjects.map((s) => [s.id, s.subjectName]))
     const studentById = new Map(students.map((s) => [s.id, s.name]))

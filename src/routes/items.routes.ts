@@ -43,7 +43,7 @@ async function serializeMany(records: ItemRecord[]) {
 /** Catalog of purchasable items (and packages) with price — used by "Issue Item" and the student/parent "submit payment" picker. */
 router.get('/items/inventory', requireAuth, async (_req, res, next) => {
   try {
-    const items = await InventoryItem.findAll({ order: [['id', 'ASC']] })
+    const items = await InventoryItem.findAll({ order: [['id', 'DESC']] })
     res.json(
       items.map((i) => ({
         id: String(i.id),

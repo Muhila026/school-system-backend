@@ -72,7 +72,7 @@ StudentProfile.init(
     classSectionId: { type: DataTypes.INTEGER, allowNull: true },
     admissionDate: { type: DataTypes.DATEONLY, allowNull: false, defaultValue: DataTypes.NOW },
     address: { type: DataTypes.TEXT, allowNull: true },
-    studentCode: { type: DataTypes.STRING(50), allowNull: true },
+    studentCode: { type: DataTypes.STRING(50), allowNull: true, unique: true },
     program: { type: DataTypes.STRING(150), allowNull: true },
     batch: { type: DataTypes.STRING(50), allowNull: true },
     currentSemester: { type: DataTypes.INTEGER, allowNull: true, defaultValue: 1 },

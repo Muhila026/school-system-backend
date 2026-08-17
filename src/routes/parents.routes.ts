@@ -16,7 +16,7 @@ const router = Router()
 
 router.get('/admin/parents', requireAuth, requireAdminOrAbove, async (_req, res, next) => {
   try {
-    const parents = await User.findAll({ where: { role: 'Parent' }, order: [['id', 'ASC']] })
+    const parents = await User.findAll({ where: { role: 'Parent' }, order: [['id', 'DESC']] })
     res.json(parents.map((p) => ({ id: p.id, name: p.name, email: p.email, status: p.status, joinedDate: p.joinedDate })))
   } catch (err) {
     next(err)

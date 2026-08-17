@@ -22,6 +22,7 @@ interface RoleProfileInput {
   gradeLevel?: GradeLevel
   dateOfBirth?: string
   gender?: Gender
+  admissionDate?: string
   // Teacher
   qualification?: string
   subjectSpecialization?: string
@@ -61,6 +62,7 @@ async function createRoleProfile(user: User, input: RoleProfileInput): Promise<v
       gradeLevel: input.gradeLevel || 'Primary',
       dateOfBirth: input.dateOfBirth || null,
       gender: input.gender || null,
+      admissionDate: input.admissionDate || new Date().toISOString().slice(0, 10),
     })
   } else if (user.role === 'Teacher') {
     await TeacherProfile.create({
@@ -104,7 +106,7 @@ function serialize(user: User) {
 async function listByRole(role?: UserRole) {
   const users = await User.findAll({
     where: role ? { role } : undefined,
-    order: [['id', 'ASC']],
+    order: [['id', 'DESC']],
   })
   return users.map(serialize)
 }
@@ -148,13 +150,14 @@ router.get('/teachers/students', requireAuth, requireRole('teacher', 'admin'), a
 // POST /admin/users — create a user (student/teacher/admin/super admin/parent)
 router.post('/admin/users', requireAuth, requireAdminOrAbove, async (req: AuthedRequest, res, next) => {
   try {
-    const { name, email, role, status, password, phone, ...profileInput } = req.body as {
+    const { name, email, role, status, password, phone, joinedDate, ...profileInput } = req.body as {
       name?: string
       email?: string
       role?: UserRole
       status?: 'Active' | 'Inactive'
       password?: string
       phone?: string
+      joinedDate?: string
     } & RoleProfileInput
     if (!name?.trim() || !email?.trim() || !role || !password) {
       return res.status(400).json({ detail: 'name, email, role and password are required' })
@@ -182,7 +185,7 @@ router.post('/admin/users', requireAuth, requireAdminOrAbove, async (req: Authed
       phone: phone?.trim() || null,
       role,
       status: status || 'Active',
-      joinedDate: new Date().toISOString().slice(0, 10),
+      joinedDate: joinedDate || new Date().toISOString().slice(0, 10),
     })
     await createRoleProfile(user, profileInput)
     res.status(201).json(await listByRole())
@@ -196,7 +199,13 @@ router.put('/admin/users/:id', requireAuth, requireAdminOrAbove, async (req: Aut
   try {
     const user = await User.findByPk(req.params.id)
     if (!user) return res.status(404).json({ detail: 'User not found' })
-    const { name, email, role, status } = req.body as { name?: string; email?: string; role?: UserRole; status?: 'Active' | 'Inactive' }
+    const { name, email, role, status, joinedDate } = req.body as {
+      name?: string
+      email?: string
+      role?: UserRole
+      status?: 'Active' | 'Inactive'
+      joinedDate?: string
+    }
     if (name?.trim()) user.name = name.trim()
     if (email?.trim()) {
       const emailNormalized = email.trim().toLowerCase()
@@ -215,6 +224,7 @@ router.put('/admin/users/:id', requireAuth, requireAdminOrAbove, async (req: Aut
       user.role = role
     }
     if (status && ['Active', 'Inactive'].includes(status)) user.status = status
+    if (joinedDate) user.joinedDate = joinedDate
     await user.save()
     await ensureDisplayId(user)
     res.json(await listByRole())

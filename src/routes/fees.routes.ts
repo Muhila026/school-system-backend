@@ -6,6 +6,7 @@ import { Transaction } from '../models/Transaction'
 import { Grade } from '../models/Grade'
 import { Term } from '../models/Term'
 import { AcademicYear } from '../models/AcademicYear'
+import { StudentProfile } from '../models/StudentProfile'
 import { requireAuth, requireRole, requireAdminOrAbove, AuthedRequest } from '../middleware/auth'
 
 const router = Router()
@@ -86,7 +87,7 @@ router.get('/fees/structures', requireAuth, async (req, res, next) => {
     if (gradeId) where.gradeId = gradeId
     if (termId) where.termId = termId
 
-    const structures = await FeeStructure.findAll({ where, order: [['id', 'ASC']] })
+    const structures = await FeeStructure.findAll({ where, order: [['id', 'DESC']] })
     res.json(await serializeStructures(structures))
   } catch (err) {
     next(err)
@@ -136,7 +137,7 @@ router.post('/fees/structures', requireAuth, requireAdminOrAbove, async (req, re
       isPackage: !!isPackage,
       packageItems: packageItemsJson,
     })
-    const structures = await FeeStructure.findAll({ order: [['id', 'ASC']] })
+    const structures = await FeeStructure.findAll({ order: [['id', 'DESC']] })
     res.status(201).json(await serializeStructures(structures))
   } catch (err) {
     next(err)
@@ -148,7 +149,7 @@ router.delete('/fees/structures/:id', requireAuth, requireAdminOrAbove, async (r
     const structure = await FeeStructure.findByPk(req.params.id)
     if (!structure) return res.status(404).json({ detail: 'Fee structure not found' })
     await structure.destroy()
-    const structures = await FeeStructure.findAll({ order: [['id', 'ASC']] })
+    const structures = await FeeStructure.findAll({ order: [['id', 'DESC']] })
     res.json(await serializeStructures(structures))
   } catch (err) {
     next(err)
@@ -204,13 +205,42 @@ router.post('/fees/records', requireAuth, requireAdminOrAbove, async (req, res, 
   }
 })
 
+// Bulk-assign a fee to every student in a grade — a school gives fees to a whole class,
+// not to students one at a time. Skips students who already have a record for this fee.
+router.post('/fees/records/assign-class', requireAuth, requireAdminOrAbove, async (req, res, next) => {
+  try {
+    const { feeStructureId, gradeId } = req.body as { feeStructureId?: string; gradeId?: string }
+    if (!feeStructureId || !gradeId) {
+      return res.status(400).json({ detail: 'feeStructureId and gradeId are required' })
+    }
+    const structure = await FeeStructure.findByPk(feeStructureId)
+    if (!structure) return res.status(404).json({ detail: 'Fee structure not found' })
+    const grade = await Grade.findByPk(gradeId)
+    if (!grade) return res.status(404).json({ detail: 'Grade not found' })
+
+    const profiles = await StudentProfile.findAll({ where: { gradeId: Number(gradeId) } })
+    let created = 0
+    for (const profile of profiles) {
+      const [, wasCreated] = await FeeRecord.findOrCreate({
+        where: { feeStructureId: structure.id, studentId: profile.userId },
+        defaults: { feeStructureId: structure.id, studentId: profile.userId, amount: structure.amount },
+      })
+      if (wasCreated) created++
+    }
+
+    res.status(201).json({ studentsInGrade: profiles.length, created, alreadyAssigned: profiles.length - created })
+  } catch (err) {
+    next(err)
+  }
+})
+
 router.post('/fees/records/:id/pay', requireAuth, requireAdminOrAbove, async (req: AuthedRequest, res, next) => {
   try {
     const record = await FeeRecord.findByPk(req.params.id)
     if (!record) return res.status(404).json({ detail: 'Fee record not found' })
     // paidAmount here is the new absolute total paid (matches the admin UI, which
     // already adds the entered amount to the current paidAmount before calling this).
-    const { paidAmount } = req.body as { paidAmount?: number }
+    const { paidAmount, paymentMode } = req.body as { paidAmount?: number; paymentMode?: 'Cash' | 'Card' | 'Online Transfer' }
     if (paidAmount == null || paidAmount <= Number(record.paidAmount)) {
       return res.status(400).json({ detail: 'paidAmount must be greater than the amount already paid' })
     }
@@ -229,7 +259,7 @@ router.post('/fees/records/:id/pay', requireAuth, requireAdminOrAbove, async (re
       type: 'Fee',
       referenceId: record.id,
       receiptNumber: `RCPT-F${record.id}-${Date.now()}`,
-      paymentMode: 'Cash',
+      paymentMode: paymentMode || 'Cash',
       collectedByUserId: req.user?.sub ?? null,
     })
 

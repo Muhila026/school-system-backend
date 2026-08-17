@@ -44,7 +44,7 @@ async function serializeEnrollments(list: ClassEnrollment[]) {
 
 router.get('/after-school-classes', requireAuth, async (_req, res, next) => {
   try {
-    const classes = await AfterSchoolClass.findAll({ order: [['id', 'ASC']] })
+    const classes = await AfterSchoolClass.findAll({ order: [['id', 'DESC']] })
     res.json(classes.map(serializeClass))
   } catch (err) {
     next(err)
@@ -68,7 +68,7 @@ router.post('/after-school-classes', requireAuth, requireAdminOrAbove, async (re
       level: level || 'All',
       admissionFee,
     })
-    const classes = await AfterSchoolClass.findAll({ order: [['id', 'ASC']] })
+    const classes = await AfterSchoolClass.findAll({ order: [['id', 'DESC']] })
     res.status(201).json(classes.map(serializeClass))
   } catch (err) {
     next(err)
@@ -92,7 +92,7 @@ router.put('/after-school-classes/:id', requireAuth, requireAdminOrAbove, async 
     if (level) cls.level = level
     if (admissionFee != null) cls.admissionFee = admissionFee
     await cls.save()
-    const classes = await AfterSchoolClass.findAll({ order: [['id', 'ASC']] })
+    const classes = await AfterSchoolClass.findAll({ order: [['id', 'DESC']] })
     res.json(classes.map(serializeClass))
   } catch (err) {
     next(err)
@@ -105,7 +105,7 @@ router.delete('/after-school-classes/:id', requireAuth, requireAdminOrAbove, asy
     if (!cls) return res.status(404).json({ detail: 'Class not found' })
     await ClassEnrollment.destroy({ where: { classId: cls.id } })
     await cls.destroy()
-    const classes = await AfterSchoolClass.findAll({ order: [['id', 'ASC']] })
+    const classes = await AfterSchoolClass.findAll({ order: [['id', 'DESC']] })
     res.json(classes.map(serializeClass))
   } catch (err) {
     next(err)

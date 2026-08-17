@@ -5,7 +5,18 @@ import { StudentSubject } from '../models/StudentSubject'
 import { TeacherSubject } from '../models/TeacherSubject'
 import { StudentSubjectMarks, ExamType } from '../models/StudentSubjectMarks'
 import { User } from '../models/User'
+import { StudentProfile } from '../models/StudentProfile'
+import { ClassSection } from '../models/ClassSection'
 import { requireAuth, requireRole, requireAdminOrAbove, AuthedRequest } from '../middleware/auth'
+
+/** True if this teacher is the class teacher of the division the student currently belongs to —
+ *  a class teacher can enter marks for every subject in their class, not just ones they personally teach. */
+async function isClassTeacherOfStudent(teacherId: number, studentId: number): Promise<boolean> {
+  const profile = await StudentProfile.findOne({ where: { userId: studentId } })
+  if (!profile?.classSectionId) return false
+  const section = await ClassSection.findByPk(profile.classSectionId)
+  return section?.classTeacherId === teacherId
+}
 
 const router = Router()
 
@@ -38,7 +49,7 @@ function serializeMarks(row: StudentSubjectMarks) {
 
 router.get('/schema/subjects', requireAuth, async (_req, res, next) => {
   try {
-    const subjects = await Subject.findAll({ order: [['id', 'ASC']] })
+    const subjects = await Subject.findAll({ order: [['id', 'DESC']] })
     res.json(subjects.map(serialize))
   } catch (err) {
     next(err)
@@ -88,7 +99,7 @@ router.get('/schema/student-subjects', requireAuth, async (req, res, next) => {
     const { student_id } = req.query as { student_id?: string }
     const rows = await StudentSubject.findAll({
       where: student_id ? { studentId: Number(student_id) } : undefined,
-      order: [['id', 'ASC']],
+      order: [['id', 'DESC']],
     })
     res.json(rows.map(serializeStudentSubject))
   } catch (err) {
@@ -128,7 +139,7 @@ router.get('/schema/teacher-subjects', requireAuth, async (req, res, next) => {
     const where: Record<string, unknown> = {}
     if (teacher_id) where.teacherId = Number(teacher_id)
     if (subject_id) where.subjectId = Number(subject_id)
-    const rows = await TeacherSubject.findAll({ where, order: [['id', 'ASC']] })
+    const rows = await TeacherSubject.findAll({ where, order: [['id', 'DESC']] })
     const teachers = rows.length
       ? await User.findAll({ where: { id: { [Op.in]: rows.map((r) => r.teacherId) } } })
       : []
@@ -176,15 +187,16 @@ router.get('/schema/student-subject-marks', requireAuth, async (req, res, next) 
     const where: Record<string, unknown> = {}
     if (student_id) where.studentId = Number(student_id)
     if (subject_id) where.subjectId = Number(subject_id)
-    const rows = await StudentSubjectMarks.findAll({ where, order: [['id', 'ASC']] })
+    const rows = await StudentSubjectMarks.findAll({ where, order: [['id', 'DESC']] })
     res.json(rows.map(serializeMarks))
   } catch (err) {
     next(err)
   }
 })
 
-// Admins can mark any student/subject. Teachers may only enter marks for subjects
-// they are assigned to teach, and only for students enrolled in that subject.
+// Admins can mark any student/subject. Teachers may enter marks for subjects they are assigned
+// to teach, or for any subject if they are the class teacher of that student's division — either
+// way, only for students enrolled in that subject.
 router.post('/schema/student-subject-marks', requireAuth, requireRole('teacher', 'admin', 'super_admin'), async (req: AuthedRequest, res, next) => {
   try {
     const { student_id, subject_id, exam_type, marks, note } = req.body as {
@@ -199,7 +211,9 @@ router.post('/schema/student-subject-marks', requireAuth, requireRole('teacher',
     }
     if (req.user!.role === 'teacher') {
       const teaches = await TeacherSubject.findOne({ where: { teacherId: req.user!.sub, subjectId: Number(subject_id) } })
-      if (!teaches) return res.status(403).json({ detail: 'You are not assigned to teach this subject' })
+      if (!teaches && !(await isClassTeacherOfStudent(req.user!.sub, Number(student_id)))) {
+        return res.status(403).json({ detail: 'You are not assigned to teach this subject or this student\'s class' })
+      }
       const enrolled = await StudentSubject.findOne({ where: { studentId: Number(student_id), subjectId: Number(subject_id) } })
       if (!enrolled) return res.status(403).json({ detail: 'This student is not enrolled in this subject' })
     }
@@ -228,7 +242,9 @@ router.delete('/schema/student-subject-marks/:id', requireAuth, requireRole('tea
     if (!row) return res.status(404).json({ detail: 'Record not found' })
     if (req.user!.role === 'teacher') {
       const teaches = await TeacherSubject.findOne({ where: { teacherId: req.user!.sub, subjectId: row.subjectId } })
-      if (!teaches) return res.status(403).json({ detail: 'You are not assigned to teach this subject' })
+      if (!teaches && !(await isClassTeacherOfStudent(req.user!.sub, row.studentId))) {
+        return res.status(403).json({ detail: 'You are not assigned to teach this subject or this student\'s class' })
+      }
     }
     await row.destroy()
     res.json({ message: 'Removed' })

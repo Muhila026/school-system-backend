@@ -221,6 +221,7 @@ async function serializeStudentDetail(user: User) {
     guardianRelationship: link?.relationship ?? undefined,
     contactNumber: user.phone ?? parentUser?.phone ?? undefined,
     address: profile?.address ?? undefined,
+    admissionDate: profile?.admissionDate ?? undefined,
   }
 }
 
@@ -246,8 +247,7 @@ router.get('/users/students/details/:email', requireAuth, requireRole('teacher',
 
 router.post('/admin/students/:email/details', requireAuth, requireAdminOrAbove, async (req, res, next) => {
   try {
-    const { studentId, gradeLevel, dateOfBirth, gender, batch, program, currentSemester, contactNumber, address } = req.body as {
-      studentId?: string
+    const { gradeLevel, dateOfBirth, gender, batch, program, currentSemester, contactNumber, address, admissionDate } = req.body as {
       gradeLevel?: GradeLevel
       dateOfBirth?: string | null
       gender?: Gender | null
@@ -256,6 +256,7 @@ router.post('/admin/students/:email/details', requireAuth, requireAdminOrAbove, 
       currentSemester?: number
       contactNumber?: string
       address?: string
+      admissionDate?: string
     }
     const user = await User.findOne({ where: { email: req.params.email, role: 'Student' } })
     if (!user) return res.status(404).json({ detail: 'Student not found' })
@@ -264,7 +265,7 @@ router.post('/admin/students/:email/details', requireAuth, requireAdminOrAbove, 
       await user.save()
     }
     const [profile] = await StudentProfile.findOrCreate({ where: { userId: user.id } })
-    if (studentId !== undefined) profile.studentCode = studentId
+    if (!profile.studentCode) profile.studentCode = displayIdForRole('Student', user.id)
     if (gradeLevel !== undefined) profile.gradeLevel = gradeLevel
     if (dateOfBirth !== undefined) profile.dateOfBirth = dateOfBirth
     if (gender !== undefined) profile.gender = gender
@@ -272,6 +273,7 @@ router.post('/admin/students/:email/details', requireAuth, requireAdminOrAbove, 
     if (program !== undefined) profile.program = program
     if (currentSemester !== undefined) profile.currentSemester = currentSemester
     if (address !== undefined) profile.address = address
+    if (admissionDate !== undefined) profile.admissionDate = admissionDate
     await profile.save()
     res.json(await serializeStudentDetail(user))
   } catch (err) {

@@ -9,13 +9,14 @@ import { ClassSection } from '../models/ClassSection'
 import { Grade } from '../models/Grade'
 import { TeacherProfile } from '../models/TeacherProfile'
 import { requireAuth, requireRole, requireAdminOrAbove, AuthedRequest } from '../middleware/auth'
+import { displayIdForRole } from '../utils/displayId'
 
 const router = Router()
 
 // GET /teachers/my-subjects — current teacher's assigned subjects, with subject_name.
 router.get('/teachers/my-subjects', requireAuth, requireRole('teacher'), async (req: AuthedRequest, res, next) => {
   try {
-    const links = await TeacherSubject.findAll({ where: { teacherId: req.user!.sub }, order: [['id', 'ASC']] })
+    const links = await TeacherSubject.findAll({ where: { teacherId: req.user!.sub }, order: [['id', 'DESC']] })
     const subjects = await Subject.findAll({ where: { id: { [Op.in]: links.map((l) => l.subjectId) } } })
     const byId = new Map(subjects.map((s) => [s.id, s.subjectName]))
     res.json(
@@ -34,7 +35,7 @@ router.get('/teachers/my-subjects', requireAuth, requireRole('teacher'), async (
 // GET /teachers/student-roster — generic {student_id,name,email} list of all students.
 router.get('/teachers/student-roster', requireAuth, requireRole('teacher'), async (_req, res, next) => {
   try {
-    const students = await User.findAll({ where: { role: 'Student' }, order: [['id', 'ASC']] })
+    const students = await User.findAll({ where: { role: 'Student' }, order: [['id', 'DESC']] })
     res.json(students.map((s) => ({ student_id: s.id, name: s.name, email: s.email })))
   } catch (err) {
     next(err)
@@ -44,7 +45,7 @@ router.get('/teachers/student-roster', requireAuth, requireRole('teacher'), asyn
 // GET /teachers/my-class — the class(es) where the current teacher is the class teacher.
 router.get('/teachers/my-class', requireAuth, requireRole('teacher'), async (req: AuthedRequest, res, next) => {
   try {
-    const sections = await ClassSection.findAll({ where: { classTeacherId: req.user!.sub }, order: [['id', 'ASC']] })
+    const sections = await ClassSection.findAll({ where: { classTeacherId: req.user!.sub }, order: [['id', 'DESC']] })
     const result = await Promise.all(
       sections.map(async (c) => {
         const [grade, studentCount] = await Promise.all([
@@ -202,9 +203,8 @@ router.get('/admin/teachers/:email/details', requireAuth, requireAdminOrAbove, a
 
 router.post('/users/teachers/details', requireAuth, requireAdminOrAbove, async (req, res, next) => {
   try {
-    const { email, employeeId, department, qualification, subjectSpecialization, joiningDate } = req.body as {
+    const { email, department, qualification, subjectSpecialization, joiningDate } = req.body as {
       email?: string
-      employeeId?: string
       department?: string
       qualification?: string
       subjectSpecialization?: string
@@ -214,7 +214,7 @@ router.post('/users/teachers/details', requireAuth, requireAdminOrAbove, async (
     const user = await User.findOne({ where: { email, role: 'Teacher' } })
     if (!user) return res.status(404).json({ detail: 'Teacher not found' })
     const [profile] = await TeacherProfile.findOrCreate({ where: { userId: user.id } })
-    if (employeeId !== undefined) profile.employeeCode = employeeId
+    if (!profile.employeeCode) profile.employeeCode = displayIdForRole('Teacher', user.id)
     if (department !== undefined) profile.department = department
     if (qualification !== undefined) profile.qualification = qualification
     if (subjectSpecialization !== undefined) profile.subjectSpecialization = subjectSpecialization

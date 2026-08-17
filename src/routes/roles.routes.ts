@@ -20,7 +20,7 @@ function serialize(r: CustomRole) {
 
 router.get('/users/roles', requireAuth, requireAdminOrAbove, async (_req, res, next) => {
   try {
-    const customRoles = await CustomRole.findAll({ order: [['id', 'ASC']] })
+    const customRoles = await CustomRole.findAll({ order: [['id', 'DESC']] })
     const overrides = new Map(customRoles.map((r) => [r.roleKey, r]))
     const systemWithOverrides = SYSTEM_ROLES.map((r) => {
       const override = overrides.get(r.roleKey)

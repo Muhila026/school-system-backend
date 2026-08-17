@@ -16,10 +16,12 @@ import paymentsRoutes from './payments.routes'
 import paymentRequestsRoutes from './paymentRequests.routes'
 import superadminRoutes from './superadmin.routes'
 import parentsRoutes from './parents.routes'
+import schoolRoutes from './school.routes'
 
 const router = Router()
 
 router.use('/auth', authRoutes)
+router.use(schoolRoutes)
 router.use(dashboardRoutes)
 router.use(permissionsRoutes)
 router.use(usersRoutes)
